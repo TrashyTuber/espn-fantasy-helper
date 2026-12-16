@@ -81,41 +81,46 @@ function renderRace(d) {
     `</div>`;
 
   const title =
-    `<div class="efbh-race-head"><div><h2 class="efbh-race-title">${week && d.cut ? `Top-${d.cut} ${d.isCurrent ? 'Race' : 'Results'}` : 'League Scores'}</h2>` +
+    `<div class="efbh-race-head"><div><h2 class="efbh-race-title">${d.cut ? `Top-${d.cut} ${d.isCurrent ? 'Race' : 'Results'}` : 'League Scores'}</h2>` +
     `<div class="efbh-race-sub">${
-      week && d.cut
-        ? d.isCurrent
-          ? `The ${cutLabel} scores this week each earn a bonus win; teams tied at the line all get it.`
-          : `The ${cutLabel} scores that week each earned a bonus win.`
-        : week
-          ? 'Every team ranked by points this week.'
-          : `Every team ranked by points on ${d.dayLabel(d.view)}.`
+      !week
+        ? `Points scored on ${d.dayLabel(d.view)} only${d.cut ? `; the bonus win goes to the ${cutLabel} over the whole week` : ''}.`
+        : d.cut
+          ? d.isCurrent
+            ? `The ${cutLabel} scores this week each earn a bonus win; teams tied at the line all get it.`
+            : `The ${cutLabel} scores that week each earned a bonus win.`
+          : 'Every team ranked by points this week.'
     }</div></div>${strip}</div>`;
 
   if (week && !d.started) {
     return title + `<div class="efbh-race-empty">This week hasn't started yet.</div>`;
   }
 
-  const showGap = week && d.cut > 0;
-  const showRecord = week && d.isCurrent && d.cut > 0;
+  // Day views keep the week's columns where they mean something for one day (points,
+  // games, gap to the cut, the matchup that day), in the same places and widths.
+  const showGap = d.cut > 0;
+  const dayName = week ? '' : ` on ${d.dayLabel(d.view)}`;
+  const showRecord = d.isCurrent && d.cut > 0;
   const gamesHead =
     d.gamesMode === 'left'
-      ? `<th title="Games still to be played this week that count: at most one per starting slot per day; players who are out are left out">Gms Left</th>`
+      ? `<th class="efbh-c-gms" title="Games still to be played this week that count: at most one per starting slot per day; players who are out are left out">Gms Left</th>`
       : d.gamesMode === 'day'
-        ? `<th title="Games that counted that day (at most one per starting slot)">Gms</th>`
+        ? `<th class="efbh-c-gms" title="Games that counted that day (at most one per starting slot)">Gms</th>`
         : '';
 
   const head =
-    `<thead><tr><th class="efbh-c-rk">Rk</th><th class="efbh-c-team">Team</th><th>Pts</th>${
-      d.showProj
-        ? `<th title="Projected final score. Once the simulation has run: the average of ${d.runs.toLocaleString()} simulated weeks (injuries and rest days included), with a bar for the range of outcomes; before that: season and last-15 averages, best lineup by position each day">Proj</th>`
+    `<thead><tr><th class="efbh-c-rk">Rk</th><th class="efbh-c-team">Team</th><th class="efbh-c-pts">Pts</th>${
+      d.showProj && !week
+        ? '<th class="efbh-c-proj"></th>'
+        : d.showProj
+        ? `<th class="efbh-c-proj" title="Projected final score. Once the simulation has run: the average of ${d.runs.toLocaleString()} simulated weeks (injuries and rest days included), with a bar for the range of outcomes; before that: season and last-15 averages, best lineup by position each day">Proj</th>`
         : ''
     }${gamesHead}` +
-    `${showGap ? `<th title="Points above or below ${ordinal(d.cut)} place">Gap to ${ordinal(d.cut)}</th>` : ''}` +
-    `${d.showOdds ? `<th title="Chance of finishing in the top ${d.cut} this week, from ${d.runs.toLocaleString()} simulated weeks">Top-${d.cut} %</th>` : ''}` +
+    `${showGap ? `<th class="efbh-c-gap" title="Points above or below ${ordinal(d.cut)} place${dayName}">Gap to ${ordinal(d.cut)}</th>` : ''}` +
+    `${d.showOdds && !week ? '<th class="efbh-c-odds"></th>' : d.showOdds ? `<th class="efbh-c-odds" title="Chance of finishing in the top ${d.cut} this week, from ${d.runs.toLocaleString()} simulated weeks">Top-${d.cut} %</th>` : ''}` +
     `<th class="efbh-c-vs">Head to Head</th>` +
-    `${showGap ? `<th class="efbh-c-wl" title="Head-to-head result${d.isCurrent ? ' if the scores hold' : ''}">H2H</th><th class="efbh-c-wl" title="Top-${d.cut} bonus result${d.isCurrent ? ' if the scores hold' : ''}">Bonus</th>` : ''}` +
-    `${showRecord ? `<th title="Season record now, and after this week if the scores hold">Record</th>` : ''}</tr></thead>`;
+    `${showGap ? (week ? `<th class="efbh-c-wl" title="Head-to-head result${d.isCurrent ? ' if the scores hold' : ''}">H2H</th><th class="efbh-c-wl" title="Top-${d.cut} bonus result${d.isCurrent ? ' if the scores hold' : ''}">Bonus</th>` : `<th class="efbh-c-wl" title="Who outscored whom${dayName}">H2H</th><th class="efbh-c-wl" title="In the top ${d.cut}${dayName} (no bonus win for a single day)">Top ${d.cut}</th>`) : ''}` +
+    `${showRecord && !week ? '<th class="efbh-c-rec"></th>' : showRecord ? `<th class="efbh-c-rec" title="Season record now, and after this week if the scores hold">Record</th>` : ''}</tr></thead>`;
 
   const lastIn = showGap ? Math.max(-1, ...d.rows.map((r, i) => (r.inBonus ? i : -1))) : -1;
   const cols = (head.match(/<th/g) || []).length;
@@ -130,7 +135,7 @@ function renderRace(d) {
   }
   const body = d.rows
     .map((r, i) => {
-      const near = showGap && Math.abs(r.gap) <= NEAR_LINE;
+      const near = week && showGap && Math.abs(r.gap) <= NEAR_LINE;
       const cls = [r.id === d.mine ? 'efbh-mine' : '', near ? 'efbh-near' : '']
         .filter(Boolean)
         .join(' ');
@@ -159,7 +164,9 @@ function renderRace(d) {
         : '';
 
       const top = d.showOdds
-        ? r.odds
+        ? !week
+          ? '<td></td>'
+          : r.odds
           ? `<td class="efbh-c-odds"><span class="efbh-odds ${r.odds.top >= 0.5 ? 'efbh-pos' : 'efbh-neg'}">${pct(r.odds.top)}</span></td>`
           : `<td class="efbh-muted">&hellip;</td>`
         : '';
@@ -180,9 +187,10 @@ function renderRace(d) {
         const h2h = margin > 0 ? 'W' : margin < 0 ? 'L' : 'T';
         const bonus = r.inBonus ? 'W' : 'L';
         holds =
-          wl(h2h, `Head to head vs ${d.teamName(r.opp)}`) +
-          wl(bonus, r.inBonus ? `In the ${cutLabel}${tied && r.gap === 0 ? ' (tied at the line, still wins)' : ''}` : `Outside the ${cutLabel}`);
-        if (showRecord && r.record) {
+          wl(h2h, `Head to head vs ${d.teamName(r.opp)}${dayName}`) +
+          wl(bonus, r.inBonus ? `In the ${cutLabel}${dayName}${week && tied && r.gap === 0 ? ' (tied at the line, still wins)' : ''}` : `Outside the ${cutLabel}${dayName}`);
+        if (showRecord && !week) record = '<td></td>';
+        else if (showRecord && r.record) {
           const w = r.record.wins + (h2h === 'W') + (bonus === 'W');
           const l = r.record.losses + (h2h === 'L') + (bonus === 'L');
           const t = r.record.ties + (h2h === 'T');
@@ -196,15 +204,17 @@ function renderRace(d) {
         `${r.logo ? `<img class="efbh-logo" alt="" src="${esc(r.logo)}">` : '<span class="efbh-logo"></span>'}<span>${esc(r.name)}</span></a></td>` +
         `<td class="efbh-c-pts">${fmt(r.pts)}</td>${
           d.showProj
-            ? r.proj == null
+            ? !week
+              ? '<td></td>'
+              : r.proj == null
               ? `<td class="efbh-muted">&hellip;</td>`
               : `<td class="efbh-c-proj">${r.range && scale ? rangeBar(r.range, scale) : ''}<span>${Math.round(r.proj)}</span></td>`
             : ''
         }${gms}${gap}${top}${vs}${holds}${record}</tr>` +
         // The bonus line: a quiet labelled divider under the last team in the bonus places.
         (i === lastIn && i < d.rows.length - 1
-          ? `<tr class="efbh-line"><td colspan="${cols}"><span>Bonus line &middot; top ${d.cut}${
-              d.isCurrent ? ' earn the bonus win' : ' earned the bonus win'
+          ? `<tr class="efbh-line"><td colspan="${cols}"><span>${
+              !week ? `Top ${d.cut}${dayName}` : `Bonus line &middot; top ${d.cut}${d.isCurrent ? ' earn the bonus win' : ' earned the bonus win'}`
             }</span></td></tr>`
           : '')
       );
@@ -263,7 +273,7 @@ export const RACE_CSS = `
   margin: 0 0 24px; border: 1px solid #dcdddf; border-radius: 8px; background: #fff; overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
-.efbh-race-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px 14px; }
+.efbh-race-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 20px 14px; }
 .efbh-race-title { font-size: 18px; font-weight: 700; line-height: 22px; color: #121213; margin: 0; }
 .efbh-race-sub { font-size: 12px; color: #6c6d6f; margin-top: 3px; }
 .efbh-race-views { display: flex; border: 1px solid #c9cacc; border-radius: 20px; overflow: hidden; }
@@ -278,19 +288,34 @@ export const RACE_CSS = `
 .efbh-race-views button[disabled] { color: #b5b6b8; cursor: default; }
 .efbh-race-empty { padding: 0 20px 18px; font-size: 13px; color: #6c6d6f; }
 .efbh-race-scroll { overflow-x: auto; }
-.efbh-race-table { width: 100%; border-collapse: collapse; font-size: 14px; color: #121213; }
+.efbh-race-table { width: 100%; min-width: 1080px; table-layout: fixed; border-collapse: collapse; font-size: 14px; color: #121213; }
 .efbh-race-table th {
   text-align: right; padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase;
   letter-spacing: .02em; color: #6c6d6f; border-top: 1px solid #e6e7e9; border-bottom: 1px solid #e6e7e9;
   background: #fff; white-space: nowrap;
 }
-.efbh-race-table td { text-align: right; padding: 0 12px; height: 44px; border-bottom: 1px solid #f0f1f2; white-space: nowrap; }
+.efbh-race-table td { text-align: right; padding: 0 12px; height: 50px; border-bottom: 1px solid #f0f1f2; white-space: nowrap; }
 .efbh-race-table tr:last-child td { border-bottom: 0; }
 .efbh-race-table th:first-child, .efbh-race-table td:first-child { padding-left: 20px; }
 .efbh-race-table th:last-child, .efbh-race-table td:last-child { padding-right: 20px; }
-.efbh-race-table .efbh-c-rk { text-align: left; width: 28px; color: #6c6d6f; font-size: 13px; }
+.efbh-race-table .efbh-c-rk { text-align: left; color: #6c6d6f; font-size: 13px; }
 .efbh-race-table .efbh-c-team, .efbh-race-table .efbh-c-vs { text-align: left; }
-.efbh-race-table .efbh-c-team { width: 28%; }
+/* Fixed widths (padding included) so every view keeps the same columns in the same places;
+   Head to Head (width 100%) takes what's left. */
+.efbh-race-table th { box-sizing: border-box; }
+.efbh-race-table th.efbh-c-rk { width: 44px; }
+.efbh-race-table th.efbh-c-team { width: 210px; }
+.efbh-race-table th.efbh-c-pts { width: 52px; }
+.efbh-race-table th.efbh-c-proj { width: 140px; }
+.efbh-race-table th.efbh-c-gms { width: 80px; }
+.efbh-race-table th.efbh-c-gap { width: 90px; }
+.efbh-race-table th.efbh-c-odds { width: 72px; }
+.efbh-race-table th.efbh-c-vs { width: 100%; }
+.efbh-race-table th.efbh-c-wl { width: 60px; }
+.efbh-race-table th.efbh-c-rec { width: 130px; }
+.efbh-race-table .efbh-c-team a { max-width: 100%; }
+.efbh-race-table .efbh-c-team a span { overflow: hidden; text-overflow: ellipsis; }
+.efbh-race-table td.efbh-c-vs { overflow: hidden; text-overflow: ellipsis; }
 .efbh-race-table .efbh-c-team a { display: inline-flex; align-items: center; gap: 10px; color: #121213; font-weight: 600; text-decoration: none; }
 .efbh-race-table .efbh-c-team a:hover span { color: #06c; text-decoration: underline; }
 .efbh-race-table .efbh-logo { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; background: #f0f1f2; }
@@ -304,8 +329,7 @@ export const RACE_CSS = `
 .efbh-range-cut { stroke: #8b8c8e; stroke-width: 1; stroke-dasharray: 2 2; }
 .efbh-race-table .efbh-odds { font-weight: 600; }
 .efbh-race-table .efbh-sub { font-size: 11px; line-height: 13px; color: #8b8c8e; font-weight: 400; }
-.efbh-race-table td:has(.efbh-sub) { height: 50px; }
-.efbh-race-table .efbh-c-wl { text-align: center; width: 48px; font-weight: 700; }
+.efbh-race-table .efbh-c-wl { text-align: center; font-weight: 700; }
 .efbh-race-table tr.efbh-near td { background: #fffaeb; }
 .efbh-race-table tr.efbh-near td:first-child { box-shadow: inset 3px 0 0 #f2a20d; }
 .efbh-race-table tr.efbh-mine td { background: #f3f7fc; }

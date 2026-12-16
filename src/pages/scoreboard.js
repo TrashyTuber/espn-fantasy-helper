@@ -129,7 +129,7 @@ export async function load(page, rerun) {
       const range = simmed ? sim.result.q[t.id] : null;
       return { id: t.id, name: teamName(t), logo: t.logo, record: t.record?.overall, pts, proj, odds, range, opp, oppPts: ptsFor(opp, list), games };
     });
-    const ranked = rankByPoints(rows, v === 'week' ? cut : 0);
+    const ranked = rankByPoints(rows, cut);
     // Projected gap to the projected cut-th place, once every team's projection is in.
     if (v === 'week' && cut && ranked.every((r) => r.proj != null)) {
       const line = [...ranked].sort((a, b) => b.proj - a.proj)[cut - 1].proj;
@@ -164,8 +164,9 @@ export async function load(page, rerun) {
       started,
       teamName: (id) => teamName(teams.find((t) => t.id === id)),
       gamesMode: view === 'week' ? (daysLeft.length ? 'left' : 'none') : 'day',
-      showProj: view === 'week' && daysLeft.length > 0,
-      showOdds: view === 'week' && daysLeft.length > 0 && cut > 0,
+      // Week-only columns stay in place (blank) on the day views, so the table keeps its shape.
+      showProj: daysLeft.length > 0,
+      showOdds: daysLeft.length > 0 && cut > 0,
       runs: RUNS,
       setView: (v) => {
         view = v;
