@@ -8,11 +8,12 @@ import * as fantasycast from './pages/fantasycast.js';
 import * as scoreboard from './pages/scoreboard.js';
 import * as playerCard from './pages/playerCard.js';
 import * as freeAgents from './pages/freeAgents.js';
+import * as standings from './pages/standings.js';
 import { loadSettings, watchSettings } from './settings.js';
 import { decorateNotice, reportProblem, reportOk, clearProblems, onProblemsChange, reasonOf, NOTICE_CSS } from './notice.js';
 
 const LOG = '[Fantasy Helper]';
-const PAGES = [teamPage, matchupPage, fantasycast, scoreboard, freeAgents];
+const PAGES = [teamPage, matchupPage, fantasycast, scoreboard, freeAgents, standings];
 
 // Our stylesheet goes at the end of <body>, after the styles ESPN keeps adding to
 // <head>, so ours win when specificity ties. Re-appended if ESPN moves things around.

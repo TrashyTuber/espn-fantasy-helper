@@ -5,6 +5,7 @@ A Chrome extension that builds extra views into ESPN's fantasy basketball site
 
 - **Day tabs with daily scores** on FantasyCast and the box score; game counts and lineup flags (benched players with a game, starters with none) on your team page
 - **League scoreboard**: the top-5 race (teams near the line highlighted), games left, gap to 5th, and simulated win / top-5 odds
+- **Standings with our own playoff odds**: records split into head-to-head and top-5 bonus wins, projected points per week, projected record, and Playoff % / Bye % from a season simulation
 - **Win probability over the week** on FantasyCast
 - **Free-agent planner** on Add Players: games each free agent would give you this week, the best drop, and the net points (sortable)
 - **Depth chart and last-5 average** in ESPN's player card
@@ -68,6 +69,7 @@ the GitHub Actions workflow builds the zip and publishes the release.
 - `src/pages/matchupContext.js` — shared setup for one-matchup pages (team detection, live points, per-day rosters)
 - `src/pages/matchup.js` — box score page: same day tabs, plus clickable day headers, daily winner, games per team per day, L5 AVG column
 - `src/pages/scoreboard.js` — league scoreboard: Top-5 race table (points, games left, gap to 5th, H2H, results if it holds, record after), Week/day switcher, weekly rank on each matchup card
+- `src/pages/standings.js` — standings page: our League Standings table in place of ESPN's (`src/inject/standings.js`), with playoff and bye odds from the season simulation in `src/season.js`
 - `src/pages/playerCard.js` — every league page: L5 AVG and GAMES WK in ESPN's player card popup (any player, fetched on open)
 - `src/pages/freeAgents.js` — Add Players: free-agent planner on recent form: a one-line summary above ESPN's table and GAMES / DROP / NET columns on it; model in `src/pickups.js`
 - `src/inject/` — the DOM code that edits ESPN's own elements (carousel, daily table, player tables)
@@ -95,6 +97,16 @@ the GitHub Actions workflow builds the zip and publishes the release.
 
 ## Injury return dates
 Every page loads ESPN's NBA injury report (`site.api.espn.com/.../nba/injuries`, no cookies sent) once per 30 min. A player listed out (or IR / suspended) with an expected return date counts as out before that date, plays with a 45% chance on it and 75% after (the spec's numbers), in game counts, expected points, the simulation and the free-agent planner. Without a date he stays out all week. ESPN's dates are estimates (often the next re-evaluation), so treat them as a hint. In the planner a returning player shows his Net with "out, back Fri?" under it; one out all week shows "Out".
+
+## Standings: playoff odds
+ESPN's League Standings table is hidden and ours takes its place (ESPN's Season Stats table below is untouched). Each record is split into H2H (matchups) and Top 5 (the weekly bonus); a bye line and a playoff line mark the top 2 and top 6.
+
+Playoff % and Bye % come from 10,000 simulated seasons (`src/season.js`, about half a second, run once per page load with a fixed seed so the numbers don't jitter on reload):
+- **Weekly projections.** For every week left, each team's expected points from today's roster, day by day: NBA schedule, best lineup by position, injuries and ESPN's return dates (the same model as the week views). IR players move to the bench and come back when healthy; a player out with no return date is assumed back in 21 days. Days more than a week ahead count at 92% for injuries nobody knows about yet. Proj/Wk is the average of these weeks.
+- **The week in progress** starts from the points already scored, plus the expected rest of the week.
+- **Spread.** Each simulated season gives every team a season-long factor (8% sd: trades, pickups, long injuries, form) and each week its own swing (13% sd; 15% on the rest of the current week).
+- **Results and seeds.** Each week: the head-to-head result, plus a bonus win for the top half of scores. Seeds go by wins, then head-to-head record among the tied teams, then points for (the league's H2H_RECORD tiebreaker). The byes are the seeds that skip round 1 of the bracket (6 teams: top 2).
+- Hover a team's Playoff % for its chance at each final seed.
 
 ## Team page: lineup flags
 For the day being viewed (today or later), the slot cell of ESPN's lineup table gets a coloured left edge and a small caption under the slot name (ESPN's text doesn't move): amber **HAS GAME** on a bench player whose team plays that day (and isn't out), red **NO GAME** on a starter whose team doesn't play, red **OUT** on a starter listed out. IR is left alone.
