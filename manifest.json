@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ESPN Fantasy Basketball Helper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Day tabs, a top-5 race scoreboard, win odds and a weekly free-agent planner for ESPN fantasy basketball (H2H points). Read-only.",
   "content_scripts": [
     {
