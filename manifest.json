@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "ESPN Fantasy Basketball Helper",
+  "version": "0.1.0",
+  "description": "Day tabs, a top-5 race scoreboard, win odds and a weekly free-agent planner for ESPN fantasy basketball (H2H points). Read-only.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://fantasy.espn.com/basketball/*"
+      ],
+      "js": [
+        "dist/page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://fantasy.espn.com/basketball/*"
+      ],
+      "js": [
+        "dist/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": [
+    "storage"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "homepage_url": "https://github.com/TrashyTuber/espn-fantasy-helper"
+}

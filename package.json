@@ -1,0 +1,18 @@
+{
+  "name": "espn-fantasy-helper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "package": "node build.mjs && rm -f espn-fantasy-helper-*.zip && zip -qr espn-fantasy-helper-$npm_package_version.zip manifest.json options.html dist"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TrashyTuber/espn-fantasy-helper"
+  }
+}

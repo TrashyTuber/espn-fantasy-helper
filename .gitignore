@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Saved API responses from a real league: other managers' names and ids. Never commit.
+fixtures/
+*.zip
+.DS_Store

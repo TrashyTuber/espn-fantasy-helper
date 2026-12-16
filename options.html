@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fantasy Helper options</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #121213; background: #f1f2f3; }
+  main { max-width: 760px; margin: 32px auto; padding: 24px 28px 28px; background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6c6d6f; margin: 28px 0 6px; }
+  p { margin: 0 0 10px; color: #48494a; }
+  .note { font-size: 12px; color: #6c6d6f; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-size: 11px; font-weight: 600; text-align: left; color: #6c6d6f; padding: 6px 8px; border-bottom: 1px solid #dcdddf; }
+  td { padding: 6px 8px; border-bottom: 1px solid #ededee; vertical-align: middle; }
+  td.c, th.c { text-align: center; }
+  input[type=text], input[type=number], select { font: inherit; padding: 5px 7px; border: 1px solid #c9cacc; border-radius: 4px; background: #fff; }
+  input[type=text] { width: 100%; box-sizing: border-box; }
+  input[type=number] { width: 80px; }
+  input:focus, select:focus { outline: 2px solid #06c; outline-offset: -1px; border-color: #06c; }
+  button { font: inherit; cursor: pointer; border-radius: 4px; }
+  .add { margin-top: 10px; padding: 5px 12px; border: 1px solid #06c; color: #06c; background: #fff; }
+  .remove { border: 0; background: none; color: #8b8c8e; font-size: 18px; line-height: 1; padding: 2px 6px; }
+  .remove:hover { color: #d00; }
+  .empty td { color: #8b8c8e; text-align: center; padding: 14px; }
+  footer { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+  .save { padding: 7px 18px; border: 0; background: #06c; color: #fff; font-weight: 600; }
+  .save:disabled { background: #a5a6a7; cursor: default; }
+  #status { font-size: 13px; color: #6c6d6f; }
+  #status.ok { color: #00875a; }
+  #status.err { color: #d00; }
+  .bad { border-color: #d00 !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fantasy Helper options</h1>
+  <p>Changes apply to open ESPN tabs as soon as you save.</p>
+
+  <h2>Player overrides</h2>
+  <p>Use these when the averages miss something: a new starter, a minutes limit, a player who rests on back-to-backs. They change the projections, the free-agent planner, and the win and top-5 odds. Leave a box empty to keep the usual value.</p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:38%">Player (as ESPN spells it; accents don't matter)</th>
+        <th class="c">Points per game</th>
+        <th class="c">Play chance %</th>
+        <th class="c">Rests on back-to-backs</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <button class="add" id="add" type="button">+ Add player</button>
+  <p class="note" style="margin-top:10px">Play chance replaces the usual 97% (healthy) or 75% (day-to-day). Players listed out still count as out. "Rests on back-to-backs" lowers his chance to 50% on the second night.</p>
+
+  <h2>Live refresh</h2>
+  <p>How often live scores are fetched again while games are on. Today's rosters refresh at most once a minute.</p>
+  <select id="refresh"></select>
+
+  <footer>
+    <button class="save" id="save" type="button">Save</button>
+    <span id="status" role="status"></span>
+  </footer>
+</main>
+<script src="dist/options.js"></script>
+</body>
+</html>
