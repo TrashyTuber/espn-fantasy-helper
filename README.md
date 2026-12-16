@@ -132,3 +132,7 @@ Under the margin chart (hidden with it): who is favoured from Monday to Sunday. 
 - **After tip-off.** When a move could still count today, the planner also tries making it after the first game starts, so the drop plays today and the pickup starts tomorrow; if that's worth more, the row says so.
 - **Your team.** Found from `teamId` in the link, else by matching the SWID login cookie to team owners (braces ignored). Not signed in as a league member: no planner.
 - When the week has no days left that a move can reach, the planner shows next week. Recomputed at most every 5 minutes; about 60 ms of work.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
