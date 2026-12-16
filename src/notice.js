@@ -10,7 +10,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** Shows `message` until reportOk(key). The error goes to the console. */
 export function reportProblem(key, message, err) {
-  if (err) console.warn('[Fantasy Helper]', `${message}:`, err);
+  if (err) (isNetworkError(err) ? console.info : console.warn)('[Fantasy Helper]', `${message}:`, err);
   if (problems.get(key) === message) return;
   problems.set(key, message);
   onChange();
@@ -32,11 +32,14 @@ export function onProblemsChange(fn) {
   onChange = fn;
 }
 
+/** The request never reached ESPN (offline, connection dropped, page leaving). */
+const isNetworkError = (err) => err instanceof TypeError && /fetch/i.test(err.message);
+
 /** A short reason for an error, for the notice. */
 export function reasonOf(err) {
   if (err?.status === 401 || err?.status === 403) return 'ESPN refused the request (are you signed in?)';
   if (err?.status) return `ESPN returned an error (${err.status})`;
-  if (err instanceof TypeError && /fetch/i.test(err.message)) return 'ESPN could not be reached';
+  if (isNetworkError(err)) return 'ESPN could not be reached';
   return err?.message || 'unexpected data from ESPN';
 }
 

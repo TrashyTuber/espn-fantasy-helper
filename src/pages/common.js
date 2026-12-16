@@ -119,6 +119,8 @@ export async function liveMatchupPoints(lg, matchupPeriod, teamId, pathPrefix) {
  */
 /** How often today's rosters (live minutes, who has played) are fetched again. */
 export const todayRefreshMs = () => Math.max(60 * 1000, refreshMs());
+/** How long before a roster that failed to load is fetched again. */
+export const RETRY_FAILED_MS = 30 * 1000;
 
 export function createRosterBook(lg, rerun) {
   const book = new Map(); // `${teamId}|${sp}` -> players | null (loading) | 'error'
@@ -149,6 +151,8 @@ export function createRosterBook(lg, rerun) {
       // Today's roster carries live minutes and who has played: refresh it every minute,
       // keeping the old copy until the new one arrives.
       if (sp === lg.currentSp && Date.now() - fetchedAt.get(key) > todayRefreshMs()) load(teamId, sp, key);
+      // A roster that failed to load is tried again after a while.
+      else if (v === 'error' && Date.now() - fetchedAt.get(key) > RETRY_FAILED_MS) load(teamId, sp, key);
       return v === 'error' || v === null ? undefined : v;
     },
     /** Games the team gets credit for that day (see dayGames), or null while loading. */

@@ -19,6 +19,8 @@ const TTL = {
 };
 
 const cache = new Map(); // url -> { at, promise }
+/** Waits before each retry of a request that failed on the network or with a 5xx. */
+const RETRY_DELAYS = [1000, 4000];
 
 export class ApiError extends Error {
   constructor(message, { url, status } = {}) {
@@ -35,11 +37,21 @@ async function getJson(url, { ttl = 0, headers = {}, cookies = true } = {}) {
   if (hit && Date.now() - hit.at < ttl) return hit.promise;
 
   const promise = (async () => {
-    // Content-script fetches run with the page's origin, so the user's
-    // ESPN cookies go along exactly as they do for ESPN's own requests.
-    const res = await fetch(url, { credentials: cookies ? 'include' : 'omit', headers });
-    if (!res.ok) throw new ApiError(`ESPN returned ${res.status}`, { url, status: res.status });
-    return res.json();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        // Content-script fetches run with the page's origin, so the user's
+        // ESPN cookies go along exactly as they do for ESPN's own requests.
+        const res = await fetch(url, { credentials: cookies ? 'include' : 'omit', headers });
+        if (!res.ok) throw new ApiError(`ESPN returned ${res.status}`, { url, status: res.status });
+        return await res.json();
+      } catch (err) {
+        // Dropped connections ("Failed to fetch": waking from sleep, a network blip) and
+        // ESPN server errors usually pass: try again before giving up.
+        const transient = err instanceof TypeError || err?.status >= 500;
+        if (!transient || attempt >= RETRY_DELAYS.length) throw err;
+        await new Promise((r) => setTimeout(r, RETRY_DELAYS[attempt]));
+      }
+    }
   })();
 
   cache.set(key, { at: Date.now(), promise });

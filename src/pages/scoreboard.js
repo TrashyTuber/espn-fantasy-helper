@@ -3,7 +3,7 @@
 // Each team in ESPN's matchup cards also gets its weekly rank.
 import { scoringPeriodsFor, rosterPlayers, dayGames, bonusWinners, rankByPoints, teamName, dateOfPeriod } from '../league.js';
 import { decorateRace, RACE_CSS } from '../inject/raceTable.js';
-import { loadLeague, periodPoints, todayRefreshMs } from './common.js';
+import { loadLeague, periodPoints, todayRefreshMs, RETRY_FAILED_MS } from './common.js';
 import { teamInput, runSimulation, RUNS, SIM_PARAMS } from '../sim.js';
 import { reportOk, reportProblem, reasonOf } from '../notice.js';
 
@@ -52,6 +52,7 @@ export async function load(page, rerun) {
     }
     // Today's rosters carry live minutes: refresh every minute, keeping the old copy meanwhile.
     if (sp === lg.currentSp && Date.now() - fetchedAt.get(sp) > todayRefreshMs()) loadDay(sp);
+    else if (v === 'error' && Date.now() - fetchedAt.get(sp) > RETRY_FAILED_MS) loadDay(sp);
     return v instanceof Map ? v : null;
   };
   const gamesOn = (teamId, sp) => {
