@@ -37,5 +37,9 @@ export const PLAYER_CARD_CSS = `
   align-content: start; flex-shrink: 0; width: auto !important; max-width: none !important;
 }
 .player-card-modal .statColumn:has(> .efbh-stat) .player-stat-label { white-space: nowrap; }
+/* ESPN's injury strip (OUT · EST. RETURN) sits on the header's bottom edge; with our
+   stats the column is a row taller, so make the header (and its grey backdrop) taller. */
+.player-card-modal .player-header:has(.playerinfo__injurystatus):has(.efbh-stat) { height: 178px !important; min-height: 178px; }
+.player-card-modal .player-header:has(.playerinfo__injurystatus):has(.efbh-stat) .player-header-gradient { height: 178px !important; }
 .player-card-modal .statColumn .efbh-stat .player-stat-value .efbh-muted { color: inherit; opacity: .7; font-weight: 400; }
 `;

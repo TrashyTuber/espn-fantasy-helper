@@ -4,7 +4,7 @@ A Chrome extension that builds extra views into ESPN's fantasy basketball site
 (`fantasy.espn.com/basketball`), inside ESPN's own pages and in ESPN's style:
 
 - **Day tabs with daily scores** on FantasyCast and the box score; game counts and lineup flags (benched players with a game, starters with none) on your team page
-- **League scoreboard**: the top-5 race (teams near the line highlighted), games left, gap to 5th, simulated win / top-5 odds, and season standings with the playoff and bye lines
+- **League scoreboard**: the top-5 race (teams near the line highlighted), games left, gap to 5th, and simulated win / top-5 odds
 - **Win probability over the week** on FantasyCast
 - **Free-agent planner** on Add Players: games each free agent would give you this week, the best drop, and the net points (sortable)
 - **Depth chart and last-5 average** in ESPN's player card
@@ -97,11 +97,10 @@ the GitHub Actions workflow builds the zip and publishes the release.
 Every page loads ESPN's NBA injury report (`site.api.espn.com/.../nba/injuries`, no cookies sent) once per 30 min. A player listed out (or IR / suspended) with an expected return date counts as out before that date, plays with a 45% chance on it and 75% after (the spec's numbers), in game counts, expected points, the simulation and the free-agent planner. Without a date he stays out all week. ESPN's dates are estimates (often the next re-evaluation), so treat them as a hint. In the planner a returning player shows his Net with "out, back Fri?" under it; one out all week shows "Out".
 
 ## Team page: lineup flags
-For the day being viewed (today or later), the slot cell of ESPN's lineup table gets a small label: amber **HAS GAME** on a bench player whose team plays that day (and isn't out), red **NO GAME** on a starter whose team doesn't play, red **OUT** on a starter listed out. IR is left alone.
+For the day being viewed (today or later), the slot cell of ESPN's lineup table gets a coloured left edge and a small caption under the slot name (ESPN's text doesn't move): amber **HAS GAME** on a bench player whose team plays that day (and isn't out), red **NO GAME** on a starter whose team doesn't play, red **OUT** on a starter listed out. IR is left alone.
 
-## Scoreboard: near the line and standings
-- In the Top-5 race, teams within 50 points of the bonus line (either side) get an amber tint and edge.
-- **Standings** (last button in the view switcher): every team in ESPN's seed order with W-L-T, win %, points for and against, streak, and games ahead of / behind the playoff line and the bye line (half a game per win or loss of difference). Lines come from `playoffTeamCount`; byes fill the bracket to a power of two (6 teams: top 2).
+## Scoreboard: near the line
+In the Top-5 race, teams within 50 points of the bonus line (either side) get an amber tint and edge.
 
 ## Options page
 Chrome's extension menu → Fantasy Helper → **Options** (or Details → Extension options). Saved in `chrome.storage.sync`; open ESPN tabs reload their data with the new settings as soon as you save.
