@@ -3,8 +3,8 @@
 A Chrome extension that builds extra views into ESPN's fantasy basketball site
 (`fantasy.espn.com/basketball`), inside ESPN's own pages and in ESPN's style:
 
-- **Day tabs with daily scores** on FantasyCast and the box score, and game counts on your team page
-- **League scoreboard**: the top-5 race, games left, gap to 5th, and simulated win / top-5 odds
+- **Day tabs with daily scores** on FantasyCast and the box score; game counts and lineup flags (benched players with a game, starters with none) on your team page
+- **League scoreboard**: the top-5 race (teams near the line highlighted), games left, gap to 5th, simulated win / top-5 odds, and season standings with the playoff and bye lines
 - **Win probability over the week** on FantasyCast
 - **Free-agent planner** on Add Players: games each free agent would give you this week, the best drop, and the net points (sortable)
 - **Depth chart and last-5 average** in ESPN's player card
@@ -60,9 +60,10 @@ the GitHub Actions workflow builds the zip and publishes the release.
 - `src/inject/dayTabs.js` — the FantasyCast / box score linescore: a row per team, a column per day (points, and games that count underneath), Week and Proj columns; clicking a column drives ESPN's hidden View dropdown.
 - `src/main/netSort.js` — the only code that runs in ESPN's own page (built to `dist/page.js`): the request hook behind the Net sort
 - `src/settings.js` — the options page's settings (overrides, refresh rate), read by the model; `src/options.js` + `options.html` — the options page
+- `src/injuries.js` — expected return dates from ESPN's NBA injury report, as scoring periods
 - `src/notice.js` — the "data unavailable" line at the top of the page
 - `src/content.js` — router: picks a page module, re-applies its additions after every ESPN re-render
-- `src/pages/team.js` — team page: game counts and daily score vs opponent on the lineup date carousel; GMS (with TOTALS) and L5 AVG columns
+- `src/pages/team.js` — team page: lineup flags in the slot column (`src/inject/lineupFlags.js`); game counts and daily score vs opponent on the lineup date carousel; GMS (with TOTALS) and L5 AVG columns
 - `src/pages/fantasycast.js` — FantasyCast: the View dropdown becomes day tabs with both teams' points and games per day
 - `src/pages/matchupContext.js` — shared setup for one-matchup pages (team detection, live points, per-day rosters)
 - `src/pages/matchup.js` — box score page: same day tabs, plus clickable day headers, daily winner, games per team per day, L5 AVG column
@@ -91,6 +92,16 @@ the GitHub Actions workflow builds the zip and publishes the release.
   whose games have started. Days ahead fill the 10 starting slots by position eligibility, best projection first; players who can't fit are "would sit". Live games add the projection share for minutes not yet played. Backtest over Dec 7–15: projected per-game points matched actual (32.1 vs 32.3); team totals ran ~5% high because real lineups used fewer games than the best possible lineup.
 - FantasyCast switches matchups without changing the URL, so the tabs read the two team
   names in the header on every pass.
+
+## Injury return dates
+Every page loads ESPN's NBA injury report (`site.api.espn.com/.../nba/injuries`, no cookies sent) once per 30 min. A player listed out (or IR / suspended) with an expected return date counts as out before that date, plays with a 45% chance on it and 75% after (the spec's numbers), in game counts, expected points, the simulation and the free-agent planner. Without a date he stays out all week. ESPN's dates are estimates (often the next re-evaluation), so treat them as a hint. In the planner a returning player shows his Net with "out, back Fri?" under it; one out all week shows "Out".
+
+## Team page: lineup flags
+For the day being viewed (today or later), the slot cell of ESPN's lineup table gets a small label: amber **HAS GAME** on a bench player whose team plays that day (and isn't out), red **NO GAME** on a starter whose team doesn't play, red **OUT** on a starter listed out. IR is left alone.
+
+## Scoreboard: near the line and standings
+- In the Top-5 race, teams within 50 points of the bonus line (either side) get an amber tint and edge.
+- **Standings** (last button in the view switcher): every team in ESPN's seed order with W-L-T, win %, points for and against, streak, and games ahead of / behind the playoff line and the bye line (half a game per win or loss of difference). Lines come from `playoffTeamCount`; byes fill the bracket to a power of two (6 teams: top 2).
 
 ## Options page
 Chrome's extension menu → Fantasy Helper → **Options** (or Details → Extension options). Saved in `chrome.storage.sync`; open ESPN tabs reload their data with the new settings as soon as you save.

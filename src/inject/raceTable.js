@@ -4,6 +4,8 @@
 
 import { ordinal, gamesExplained } from '../league.js';
 
+/** Teams within this many points of the bonus line, either side, are highlighted. */
+const NEAR_LINE = 50;
 const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 /** 0.957 -> "96%", with <1% / >99% at the ends so nothing reads as certain. */
@@ -47,7 +49,8 @@ export function decorateRace(d) {
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-view]');
       if (!b || b.disabled) return;
-      box._efbhSetView?.(b.dataset.view === 'week' ? 'week' : Number(b.dataset.view));
+      const v = b.dataset.view;
+      box._efbhSetView?.(v === 'week' || v === 'standings' ? v : Number(v));
     });
     anchor.insertAdjacentElement('afterend', box);
   }
@@ -63,6 +66,7 @@ export function decorateRace(d) {
 }
 
 function renderRace(d) {
+  if (d.view === 'standings') return renderStandings(d);
   const week = d.view === 'week';
   const cutLabel = d.cut ? `top ${d.cut}` : '';
 
@@ -76,6 +80,7 @@ function renderRace(d) {
         return `<button type="button" data-view="${sp}" class="${on ? 'efbh-on' : ''}"${can ? '' : ' disabled title="Not played yet"'}>${d.dayLabel(sp)}</button>`;
       })
       .join('') +
+    `<button type="button" data-view="standings">Standings</button>` +
     `</div>`;
 
   const title =
@@ -128,7 +133,8 @@ function renderRace(d) {
   }
   const body = d.rows
     .map((r, i) => {
-      const cls = [r.id === d.mine ? 'efbh-mine' : '']
+      const near = showGap && Math.abs(r.gap) <= NEAR_LINE;
+      const cls = [r.id === d.mine ? 'efbh-mine' : '', near ? 'efbh-near' : '']
         .filter(Boolean)
         .join(' ');
       const tied = d.rows.filter((x) => x.pts === r.pts).length > 1;
@@ -150,7 +156,7 @@ function renderRace(d) {
       }
 
       const gap = showGap
-        ? `<td><span class="efbh-gap ${r.gap > 0 ? 'efbh-pos' : r.gap < 0 ? 'efbh-neg' : 'efbh-zero'}">${r.gap === 0 ? (tied ? 'tied' : 'on line') : signed(r.gap)}</span>${
+        ? `<td${near ? ` title="Within ${NEAR_LINE} points of the bonus line"` : ''}><span class="efbh-gap ${r.gap > 0 ? 'efbh-pos' : r.gap < 0 ? 'efbh-neg' : 'efbh-zero'}">${r.gap === 0 ? (tied ? 'tied' : 'on line') : signed(r.gap)}</span>${
             r.projGap != null ? `<div class="efbh-sub" title="Projected gap to projected ${ordinal(d.cut)} place">proj ${r.projGap === 0 ? 'on line' : signed(Math.round(r.projGap))}</div>` : ''
           }</td>`
         : '';
@@ -208,6 +214,70 @@ function renderRace(d) {
     })
     .join('');
 
+  return title + `<div class="efbh-race-scroll"><table class="efbh-race-table">${head}<tbody>${body}</tbody></table></div>`;
+}
+
+/** The view strip, shared by the race and the standings. */
+function viewStrip(d) {
+  return (
+    `<div class="efbh-race-views" role="tablist">` +
+    `<button type="button" data-view="week">Week</button>` +
+    d.days
+      .map((sp) => `<button type="button" data-view="${sp}"${d.dayStarted(sp) ? '' : ' disabled title="Not played yet"'}>${d.dayLabel(sp)}</button>`)
+      .join('') +
+    `<button type="button" data-view="standings" class="efbh-on">Standings</button></div>`
+  );
+}
+
+/** Games between two records: half a game per win or loss of difference. */
+const gamesBetween = (a, b) => (a.wins - b.wins + (b.losses - a.losses)) / 2;
+
+/**
+ * Season standings: record, points for and against, and games ahead of / behind the
+ * playoff line and the bye line. d.standings: {rows, playoffTeams, byes}.
+ */
+function renderStandings(d) {
+  const { rows, playoffTeams, byes } = d.standings;
+  const lineCol = (n, label) => {
+    if (!n || n >= rows.length) return null;
+    return {
+      head: `<th title="Games ahead of ${ordinal(n + 1)} place (inside the ${label} line) or behind ${ordinal(n)} place (outside it)">${label === 'playoff' ? 'Playoffs' : 'Bye'}</th>`,
+      cell: (r, i) => {
+        const g = i < n ? gamesBetween(r.rec, rows[n].rec) : -gamesBetween(rows[n - 1].rec, r.rec);
+        const text = g === 0 ? 'tied' : g > 0 ? `+${fmt(g)}` : `−${fmt(-g)}`;
+        return `<td><span class="efbh-gap ${g === 0 ? 'efbh-zero' : i < n ? 'efbh-pos' : 'efbh-neg'}">${text}</span></td>`;
+      },
+    };
+  };
+  const po = lineCol(playoffTeams, 'playoff');
+  const bye = lineCol(byes, 'bye');
+  const sub =
+    `Season record, bonus wins included.` +
+    (playoffTeams ? ` Top ${playoffTeams} make the playoffs${byes ? `; the top ${byes} get a first-round bye` : ''}.` : '');
+  const title =
+    `<div class="efbh-race-head"><div><h2 class="efbh-race-title">Standings</h2><div class="efbh-race-sub">${sub}</div></div>${viewStrip(d)}</div>`;
+  const head =
+    `<thead><tr><th class="efbh-c-rk">Rk</th><th class="efbh-c-team">Team</th><th>W-L-T</th><th>Pct</th>` +
+    `<th title="Points for">PF</th><th title="Points against">PA</th>${po ? po.head : ''}${bye ? bye.head : ''}<th>Streak</th></tr></thead>`;
+  const cols = (head.match(/<th/g) || []).length;
+  const leagueId = new URLSearchParams(location.search).get('leagueId');
+  const divider = (text) => `<tr class="efbh-line"><td colspan="${cols}"><span>${text}</span></td></tr>`;
+  const body = rows
+    .map((r, i) => {
+      const rec = r.rec;
+      const streak = rec.streakLength ? `${rec.streakType === 'WIN' ? 'W' : rec.streakType === 'LOSS' ? 'L' : 'T'}${rec.streakLength}` : '--';
+      return (
+        `<tr class="${r.id === d.mine ? 'efbh-mine' : ''}"><td class="efbh-c-rk">${i + 1}</td>` +
+        `<td class="efbh-c-team"><a href="/basketball/team?leagueId=${leagueId}&teamId=${r.id}">` +
+        `${r.logo ? `<img class="efbh-logo" alt="" src="${esc(r.logo)}">` : '<span class="efbh-logo"></span>'}<span>${esc(r.name)}</span></a></td>` +
+        `<td class="efbh-c-pts">${recordText(rec)}</td><td>${rec.percentage != null ? rec.percentage.toFixed(3).replace(/^0/, '') : '--'}</td>` +
+        `<td>${fmt(rec.pointsFor || 0)}</td><td class="efbh-muted">${fmt(rec.pointsAgainst || 0)}</td>` +
+        `${po ? po.cell(r, i) : ''}${bye ? bye.cell(r, i) : ''}<td class="efbh-muted">${streak}</td></tr>` +
+        (bye && i === byes - 1 ? divider(`Bye line &middot; top ${byes}`) : '') +
+        (po && i === playoffTeams - 1 ? divider(`Playoff line &middot; top ${playoffTeams}`) : '')
+      );
+    })
+    .join('');
   return title + `<div class="efbh-race-scroll"><table class="efbh-race-table">${head}<tbody>${body}</tbody></table></div>`;
 }
 
@@ -303,6 +373,8 @@ export const RACE_CSS = `
 .efbh-race-table .efbh-sub { font-size: 11px; line-height: 13px; color: #8b8c8e; font-weight: 400; }
 .efbh-race-table td:has(.efbh-sub) { height: 50px; }
 .efbh-race-table .efbh-c-wl { text-align: center; width: 48px; font-weight: 700; }
+.efbh-race-table tr.efbh-near td { background: #fffaeb; }
+.efbh-race-table tr.efbh-near td:first-child { box-shadow: inset 3px 0 0 #f2a20d; }
 .efbh-race-table tr.efbh-mine td { background: #f3f7fc; }
 .efbh-race-table tr.efbh-mine td:first-child { box-shadow: inset 3px 0 0 #06c; }
 .efbh-race-table tr.efbh-line td { height: auto; padding: 0; border-bottom: 1px solid #e6e7e9; border-top: 1px solid #e6e7e9; background: #f8f9fa; }

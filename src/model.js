@@ -2,6 +2,7 @@
 // Pure functions: no DOM, no fetching. The user's overrides (options page) come from settings.js.
 
 import { overrideFor, B2B_PLAYS } from './settings.js';
+import { returnSpOf } from './injuries.js';
 
 const BENCH = 12;
 const IR = 13;
@@ -107,6 +108,23 @@ export function playChance(status, proj, secondNight = false) {
   return secondNight && proj?.restsB2b ? Math.min(base, B2B_PLAYS) : base;
 }
 
+/** Play chance on the day ESPN expects an out player back, and on later days. */
+export const RETURN_DAY_PLAYS = 0.45;
+export const AFTER_RETURN_PLAYS = 0.75;
+
+/**
+ * For a player listed out: his chance to play on day `sp` from ESPN's expected return
+ * date (0 before it, 0.45 on it, 0.75 after); 0 with no date. Not for other statuses.
+ */
+export function returnChance(p, sp) {
+  const back = returnSpOf(p.id);
+  if (back == null || sp < back) return 0;
+  return sp === back ? RETURN_DAY_PLAYS : AFTER_RETURN_PLAYS;
+}
+
+/** Out on day `sp`: listed out (or IR / suspended) and not expected back by then. */
+export const outOn = (p, sp) => UNAVAILABLE.has(p.injuryStatus) && returnChance(p, sp) === 0;
+
 function defaultChance(status) {
   if (UNAVAILABLE.has(status)) return 0;
   if (DTD.has(status)) return 0.75;
@@ -168,8 +186,8 @@ export function dayPool(players, sp, { proSchedule, slotIds, currentSp, now = Da
   const gameAt = (p) => proSchedule.get(p.proTeamId)?.[sp];
   const isStarter = (p) => p.slotId !== BENCH && p.slotId !== IR;
   const withGame = players.filter((p) => p.slotId !== IR && gameAt(p));
-  const out = withGame.filter((p) => UNAVAILABLE.has(p.injuryStatus));
-  let pool = withGame.filter((p) => !UNAVAILABLE.has(p.injuryStatus));
+  const out = withGame.filter((p) => outOn(p, sp));
+  let pool = withGame.filter((p) => !outOn(p, sp));
   let open = slotIds;
   const live = [];
   let lockedPlayed = 0;
@@ -196,7 +214,7 @@ export function dayPool(players, sp, { proSchedule, slotIds, currentSp, now = Da
     .map((p) => {
       const ok = new Set(p.eligibleSlots);
       const secondNight = !!proSchedule.get(p.proTeamId)?.[sp - 1];
-      const chance = playChance(p.injuryStatus, p.proj, secondNight);
+      const chance = UNAVAILABLE.has(p.injuryStatus) ? returnChance(p, sp) : playChance(p.injuryStatus, p.proj, secondNight);
       return {
         id: p.id,
         name: p.name,

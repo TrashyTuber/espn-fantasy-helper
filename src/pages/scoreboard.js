@@ -142,6 +142,19 @@ export async function load(page, rerun) {
     return ranked;
   };
 
+  // Season standings, in ESPN's seed order (falls back to win % then points for).
+  const playoffTeams = lg.settings.settings?.scheduleSettings?.playoffTeamCount || 0;
+  // First-round byes fill the bracket up to a power of two (6 teams: 2 byes).
+  const byes = playoffTeams > 1 ? 2 ** Math.ceil(Math.log2(playoffTeams)) - playoffTeams : 0;
+  const standings = () => ({
+    playoffTeams,
+    byes,
+    rows: (lg.teamsJson.teams || [])
+      .filter((t) => t.record?.overall)
+      .map((t) => ({ id: t.id, name: teamName(t), logo: t.logo, seed: t.playoffSeed || 99, rec: t.record.overall }))
+      .sort((a, b) => a.seed - b.seed || (b.rec.percentage || 0) - (a.rec.percentage || 0) || (b.rec.pointsFor || 0) - (a.rec.pointsFor || 0)),
+  });
+
   const mine = lg.team(page.teamId)?.id ?? null;
   const dayLabel = (sp) => {
     const dt = dateOfPeriod(lg.day1, sp);
@@ -152,7 +165,8 @@ export async function load(page, rerun) {
     maybeSimulate();
     const weekRows = build('week');
     decorateRace({
-      rows: view === 'week' ? weekRows : build(view),
+      rows: view === 'week' ? weekRows : view === 'standings' ? [] : build(view),
+      standings: view === 'standings' ? standings() : null,
       weekRows,
       mine,
       dayLabel,
@@ -169,7 +183,7 @@ export async function load(page, rerun) {
       runs: RUNS,
       setView: (v) => {
         view = v;
-        if (v !== 'week') rostersOn(v);
+        if (typeof v === 'number') rostersOn(v);
         rerun();
       },
     });

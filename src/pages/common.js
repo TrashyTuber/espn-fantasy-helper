@@ -1,7 +1,8 @@
 import { createApi } from '../api.js';
 import { startingSlotIds } from '../model.js';
-import { guessSeason, readSwid, findMyTeam, indexProSchedule, openingDay, startingSlotCount, lastNGamesAverage, normName, rosterPlayers, dayGames } from '../league.js';
+import { guessSeason, readSwid, findMyTeam, indexProSchedule, openingDay, startingSlotCount, lastNGamesAverage, normName, rosterPlayers, dayGames, periodOfDate } from '../league.js';
 import { refreshMs } from '../settings.js';
+import { setReturns, indexReturns } from '../injuries.js';
 import { reportOk, reportProblem, reasonOf } from '../notice.js';
 
 /** League-wide data every page needs. All calls are cached in api.js. */
@@ -10,12 +11,20 @@ export async function loadLeague(page) {
   const api = createApi({ season, leagueId: page.leagueId });
   const [settings, teamsJson, schedule] = await Promise.all([api.settings(), api.teams(), api.schedule()]);
   const proSchedule = indexProSchedule(schedule);
+  const day1 = openingDay(proSchedule);
+  // Return dates for injured players; without them, out players just count as out.
+  try {
+    setReturns(indexReturns(await api.injuries(), (d) => periodOfDate(day1, d)));
+    reportOk('injuries');
+  } catch (err) {
+    reportProblem('injuries', `Injury return dates unavailable (${reasonOf(err)}); players listed out count as out all week`, err);
+  }
   return {
     api,
     settings,
     teamsJson,
     proSchedule,
-    day1: openingDay(proSchedule),
+    day1,
     slots: startingSlotCount(settings),
     slotIds: startingSlotIds(settings),
     currentSp: teamsJson.scoringPeriodId ?? teamsJson.status?.latestScoringPeriod,

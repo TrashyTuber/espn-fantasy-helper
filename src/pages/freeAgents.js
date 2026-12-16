@@ -6,7 +6,8 @@ import { planPickups, openSlots } from '../pickups.js';
 import { decoratePickups, PICKUPS_CSS, signedPts } from '../inject/pickups.js';
 import { decorateRosterColumns, ROSTER_COLUMNS_CSS } from '../inject/rosterColumns.js';
 import { loadLeague } from './common.js';
-import { recentForm } from '../model.js';
+import { recentForm, returnChance } from '../model.js';
+import { returnSpOf } from '../injuries.js';
 import { reportOk, reportProblem, reasonOf } from '../notice.js';
 
 export const css = ROSTER_COLUMNS_CSS + PICKUPS_CSS;
@@ -19,6 +20,8 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 
 /** Recompute this often (lock times pass, injuries change). */
 const OUT = new Set(['OUT', 'INJURY_RESERVE', 'SUSPENSION']);
+/** Listed out with no game this week on or after his expected return. */
+const outAllWeek = (pk) => OUT.has(pk.player.injuryStatus) && !pk.games.some((sp) => returnChance(pk.player, sp) > 0);
 const REFRESH_MS = 5 * 60 * 1000;
 const POOL_SIZE = 250;
 const LETTER = ['Su', 'M', 'Tu', 'W', 'Th', 'F', 'Sa'];
@@ -126,6 +129,8 @@ export async function load(page, rerun) {
           : 'Open roster spot: no drop needed',
         sub: pk.overCenters
           ? `over ${limits['5']}-C limit`
+          : OUT.has(x.injuryStatus) && !outAllWeek(pk)
+            ? `out, back ${label(returnSpOf(x.id)).wd}?`
           : pk.waitBetter
             ? 'after tip-off'
             : x.waivers
@@ -134,7 +139,7 @@ export async function load(page, rerun) {
         games: pk.games.map((d) => ({ letter: label(d).letter, used: pk.usable.includes(d) })),
       };
     };
-    const ranked = plan.picks.filter((p) => !p.overCenters && !OUT.has(p.player.injuryStatus));
+    const ranked = plan.picks.filter((p) => !p.overCenters && !outAllWeek(p));
     view = {
       loading: false,
       status,
@@ -158,7 +163,7 @@ export async function load(page, rerun) {
     };
     byName = new Map(plan.picks.map((p) => [normName(p.player.name), { pick: p, row: fmt(p) }]));
     // Net sort order: by Net, then players over the center limit, then players who are out.
-    const tier = (p) => (OUT.has(p.player.injuryStatus) ? 2 : p.overCenters ? 1 : 0);
+    const tier = (p) => (outAllWeek(p) ? 2 : p.overCenters ? 1 : 0);
     sortRows = [...plan.picks]
       .sort((a, b) => tier(a) - tier(b) || b.net - a.net)
       .map((p) => ({ id: p.player.id, slots: p.player.eligibleSlots, waivers: !!p.player.waivers }));
@@ -183,7 +188,7 @@ export async function load(page, rerun) {
   };
 
   const pick = (name) => byName.get(normName(name));
-  const isOut = (r) => OUT.has(r.pick.player.injuryStatus);
+  const isOut = (r) => outAllWeek(r.pick);
   const columns = [
     {
       key: 'fagames',
@@ -217,7 +222,7 @@ export async function load(page, rerun) {
       cell: (name) => {
         const r = pick(name);
         if (!r) return null;
-        if (isOut(r)) return `<span class="efbh-muted" title="Listed ${esc(r.pick.player.injuryStatus.toLowerCase().replace(/_/g, ' '))}: no games counted">Out</span>`;
+        if (isOut(r)) return `<span class="efbh-muted" title="Listed ${esc(r.pick.player.injuryStatus.toLowerCase().replace(/_/g, ' '))}: no games counted${returnSpOf(r.pick.player.id) ? ' (ESPN expects him back after this week)' : ''}">Out</span>`;
         if (r.pick.overCenters) return `<span class="efbh-muted" title="Adding him breaks the ${limits['5']}-center limit">C limit</span>`;
         return (
           `<span class="${r.pick.net > 0.05 ? 'efbh-fa-pos' : 'efbh-muted'}" title="${esc(r.row.tip)}">${r.row.net}</span>` +

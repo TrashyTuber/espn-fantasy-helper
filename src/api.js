@@ -4,6 +4,8 @@
 const READS = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba';
 // ESPN's public sports API (depth charts). Open to any origin, so no cookies are sent.
 const CORE = 'https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba';
+// ESPN's public NBA injury report (return dates). Also open to any origin.
+const SITE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
 
 const TTL = {
   schedule: 12 * 60 * 60 * 1000,
@@ -135,5 +137,8 @@ export function createApi({ season, leagueId }) {
     /** An NBA team's depth chart (ESPN ids, same as fantasy player / pro team ids). */
     depthChart: (proTeamId) =>
       getJson(`${CORE}/seasons/${season}/teams/${proTeamId}/depthcharts`, { ttl: TTL.depth, cookies: false }),
+
+    /** The NBA injury report: status, expected return date and note for every listed player. */
+    injuries: () => getJson(`${SITE}/injuries`, { ttl: TTL.depth, cookies: false }),
   };
 }

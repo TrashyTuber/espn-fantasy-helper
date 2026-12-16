@@ -7,10 +7,9 @@
 // over the days the move would count is X's Net. So X only gains on days he plays and
 // fits a slot that would otherwise be empty or weaker, and Y's lost games are charged.
 // Pure functions: no DOM, no fetching.
-import { dayGames } from './model.js';
+import { dayGames, outOn } from './model.js';
 
 const IR = 13;
-const UNAVAILABLE = new Set(['OUT', 'INJURY_RESERVE', 'SUSPENSION']);
 const CENTER = 5; // defaultPositionId
 /** How many of the cheapest drops to try with each free agent. */
 const DROP_CANDIDATES = 4;
@@ -59,7 +58,7 @@ export function planPickups({ roster, pool, days, effSp, waiverSp, ctx, rosterSp
         const g = dayGames(after, sp, ctx);
         const gameAt = ctx.proSchedule.get(x.proTeamId)?.[sp];
         const started = sp === ctx.currentSp && gameAt && gameAt <= ctx.now;
-        const plays = !!gameAt && !started && !UNAVAILABLE.has(x.injuryStatus);
+        const plays = !!gameAt && !started && !outOn(x, sp);
         return { sp, delta: g.expPts - base.get(sp), game: !!gameAt, used: plays && !g.sitNames.includes(x.name) };
       });
       const net = perDay.reduce((n, d) => n + d.delta, 0);

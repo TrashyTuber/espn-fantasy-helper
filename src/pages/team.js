@@ -2,9 +2,11 @@
 import { scoringPeriodsFor, rosterPlayers, gamesInPeriods, periodOfDate, normName, teamName, gamesExplained } from '../league.js';
 import { decorateDayCarousel, DAY_COUNTS_CSS } from '../inject/dayCounts.js';
 import { decorateRosterColumns, ROSTER_COLUMNS_CSS } from '../inject/rosterColumns.js';
+import { decorateLineupFlags, LINEUP_FLAGS_CSS } from '../inject/lineupFlags.js';
+import { outOn } from '../model.js';
 import { loadLeague, loadLast5, l5Cell, liveMatchupPoints, createRosterBook } from './common.js';
 
-export const css = DAY_COUNTS_CSS + ROSTER_COLUMNS_CSS;
+export const css = DAY_COUNTS_CSS + ROSTER_COLUMNS_CSS + LINEUP_FLAGS_CSS;
 
 export const matches = (page) => page.path.startsWith('/basketball/team');
 
@@ -85,7 +87,23 @@ export async function load(page, rerun) {
     },
   ];
 
+  // Lineup flags for the day being viewed, today or later (earlier days are settled).
+  const flagFor = (name, slot) => {
+    if (viewSp < lg.currentSp || slot === 'IR') return null;
+    const p = byName.get(normName(name));
+    if (!p) return null;
+    const game = lg.proSchedule.get(p.proTeamId)?.[viewSp];
+    const out = outOn(p, viewSp);
+    if (slot === 'Bench') {
+      return game && !out ? { kind: 'sit', label: 'has game', title: 'Has a game this day but is on the bench' } : null;
+    }
+    if (!game) return { kind: 'empty', label: 'no game', title: 'No game this day: this starting slot scores nothing' };
+    if (out) return { kind: 'empty', label: 'out', title: `Listed ${p.injuryStatus.toLowerCase().replace(/_/g, ' ')}: this starting slot likely scores nothing` };
+    return null;
+  };
+
   return () => {
+    decorateLineupFlags(flagFor);
     decorateDayCarousel(countFor);
     decorateRosterColumns(columns);
   };
