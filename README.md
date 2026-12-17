@@ -8,7 +8,7 @@ A Chrome extension that builds extra views into ESPN's fantasy basketball site
 - **Standings with our own playoff odds**: records split into head-to-head and top-5 bonus wins, projected points per week, projected record, and Playoff % / Bye % from a season simulation
 - **Win probability over the week** on FantasyCast
 - **Free-agent planner** on Add Players: games each free agent would give you this week, the best drop, and the net points (sortable)
-- **Depth chart and last-5 average** in ESPN's player card
+- **This week's games, depth chart and last-5 average** in ESPN's player card
 - **Options**: per-player overrides (points per game, play chance, rests on back-to-backs) and the live refresh rate
 
 It is read-only: it uses the same data ESPN's pages load with your login, and never adds,
@@ -74,6 +74,7 @@ the GitHub Actions workflow builds the zip and publishes the release.
 - `src/pages/matchupContext.js` — shared setup for one-matchup pages (team detection, live points, per-day rosters)
 - `src/pages/matchup.js` — box score page: same day tabs, plus clickable day headers, daily winner, games per team per day, L5 AVG column
 - `src/pages/scoreboard.js` — league scoreboard: Top-5 race table (points, games left, gap to 5th, H2H, results if it holds, record after), Week/day switcher, weekly rank on each matchup card
+- `src/gameProj.js` — per-game projection adjustments (missing teammates, opponent)
 - `src/pages/standings.js` — standings page: our League Standings table in place of ESPN's (`src/inject/standings.js`), with playoff and bye odds from the season simulation in `src/season.js`
 - `src/pages/playerCard.js` — every league page: L5 AVG and GAMES WK in ESPN's player card popup (any player, fetched on open)
 - `src/pages/freeAgents.js` — Add Players: free-agent planner on recent form: a one-line summary above ESPN's table and GAMES / DROP / NET columns on it; model in `src/pickups.js`
@@ -132,8 +133,15 @@ Code: `options.html` + `src/options.js` (built to `dist/options.js`); `src/setti
 ## When ESPN data fails
 If a page's data can't be loaded (ESPN down, signed out, an API change), the extension adds nothing to that page and a slim amber line at the top of ESPN's main column says so, e.g. "Data unavailable: ESPN returned an error (503)…". Smaller failures get their own line and the rest keeps working: live score refresh (last scores stay up), rosters for some days, last-5 averages, win / top-5 odds, the pickup planner. A line clears when that part next loads; the error itself goes to the console. Code: `src/notice.js`.
 
+## Player card: this week
+Opening any player's card adds a **This Week** section under ESPN's Stats: one tile per NBA game he has in the current matchup week, with the day and opponent, **Proj** (his per-game projection: average of season and last-15 points per game, or your override; "Out" if he's listed out and not expected back by then) and **Final** (fantasy points scored; DNP if he didn't play; "Live" with points so far while the game is on). Finals above the projection are green, below it red. For a player on a fantasy team, each game played also says whether he was **Started** (the points counted) or on the **Bench** / **IR** that day, from that team's lineup for the day. Each game's projection starts from that per-game number and adjusts it for two things (hover **Proj** for the breakdown):
+- **Missing teammates:** +0.18% per rotation minute missing, measured from the typical game (24 missing minutes, so a full rotation is about −4%). A rotation player averaged 15+ minutes over his last 15 days and played in the last 10. For a finished game, missing means he didn't play; for one to come, that he's listed out for that day.
+- **Opponent:** fantasy points the opponent allowed per game over the last 60 days (the 200 most-owned players), relative to the league average and pulled halfway back to it, so roughly −6% to +7%. It takes one ~7 MB download per day, kept in the extension's local storage.
+
+Both were tested on this season's games (about 3,400 player-games, each projected only from data before that day): together they cut the average miss from 9.67 to about 9.61 points. Single games are noisy, so it's a small gain. Home/away, back-to-backs and recent-minutes trends were tested too and didn't help, so they're left out. These adjustments are only in the card; the rest of the extension still uses the per-game number.
+
 ## Player card: depth chart
-Opening any player's card (on any league page) adds a **Depth Chart** section under ESPN's Stats: the player's NBA team, positions PG–C across, depth down (top 4, more if he's deeper). Each player appears once, at his highest-ranked spot. Each name shows his season fantasy average and who has him in this league: free agents in bold with a green FA, yours in blue, other managers' players greyed out. Injured players get O / DTD. Data: ESPN's public depth chart API (`sports.core.api.espn.com`, no cookies sent) joined with the league's `kona_player_info` view. Order is ESPN's, which can list an injured starter first.
+Opening any player's card (on any league page) adds a **Depth Chart** section under This Week: the player's NBA team, one row per position (PG–C), depth across (top 4, more if he's deeper). Each player appears once, at his highest-ranked spot. Each name shows his season fantasy average and who has him in this league: free agents in bold with a green FA, yours in blue, other managers' players greyed out. Injured players get O / DTD. Data: ESPN's public depth chart API (`sports.core.api.espn.com`, no cookies sent) joined with the league's `kona_player_info` view. Order is ESPN's, which can list an injured starter first.
 
 ## Refresh rates (live pages)
 - Matchup scores: polled every 30 s (or as set on the options page: 1, 2 or 5 min), and each poll redraws the page (and reruns the simulation if anything changed).

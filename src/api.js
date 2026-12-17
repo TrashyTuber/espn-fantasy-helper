@@ -118,6 +118,26 @@ export function createApi({ season, leagueId }) {
       });
     },
 
+    /**
+     * Per-day stat lines for the `limit` most-owned players over the last `periods`
+     * scoring periods (~7 MB for 200 x 60). Used to rate NBA defenses.
+     */
+    topDayLines: (scoringPeriodId, limit = 200, periods = 60) => {
+      const filter = {
+        players: {
+          limit,
+          sortPercOwned: { sortAsc: false, sortPriority: 1 },
+          filterStatsForTopScoringPeriodIds: { value: periods, additionalValue: [`00${season}`] },
+          filterStatsForSplitTypeIds: { value: [5] },
+          filterStatsForSourceIds: { value: [0] },
+        },
+      };
+      return getJson(`${league}?${viewQuery(['kona_playercard'], { scoringPeriodId })}`, {
+        ttl: TTL.logs,
+        headers: { 'x-fantasy-filter': JSON.stringify(filter) },
+      });
+    },
+
     /** League view of specific players: name, injury, pro team, season stats, and who owns them (onTeamId, 0 = free agent). */
     playersInfo: (playerIds) => {
       const filter = { players: { filterIds: { value: [...playerIds].sort((a, b) => a - b) } } };

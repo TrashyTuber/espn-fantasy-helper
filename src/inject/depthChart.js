@@ -24,8 +24,10 @@ export function decorateDepthChart(playerId, depth) {
     box?.remove();
     return;
   }
-  // Under ESPN's Stats section (the first section with a header), or at the top.
-  const stats = [...center.children].find((c) => c.querySelector('.Card__Header') && /Stats/.test(c.querySelector('h3')?.textContent || ''));
+  // Under our This Week section if it's there, else under ESPN's Stats section, or at the top.
+  const stats =
+    center.querySelector(':scope > .efbh-week') ||
+    [...center.children].find((c) => c.querySelector('.Card__Header') && /Stats/.test(c.querySelector('h3')?.textContent || ''));
   if (!box) {
     box = document.createElement('div');
     box.className = 'efbh-depth';
