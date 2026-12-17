@@ -1,6 +1,6 @@
 // Player card popup: the player's NBA team depth chart, as a section of the card under
 // ESPN's own Stats section, built from ESPN's Card / Table markup so it looks native.
-// Columns are positions (PG..C), rows are depth (starter first). Each player is listed
+// Rows are positions (PG..C), columns are depth (starter first, left to right). Each player is listed
 // once, at the position where ESPN ranks him highest. Each shows his season fantasy
 // average and who has him in this league: free agents stand out, players on other
 // teams are greyed out, yours are blue. Injured players get ESPN's O / DTD tags. The
@@ -70,18 +70,20 @@ export function decorateDepthChart(playerId, depth) {
         `<div class="efbh-depth-meta">${avg}${owner}</div></td>`
       );
     };
+    const depths = Array.from({ length: rows }, (_, r) => r);
     body =
       `<table class="Table efbh-depth-table"><thead class="Table__THEAD"><tr class="Table__TR">` +
-      `<th class="Table__TH efbh-depth-rk"></th>` +
-      depth.positions.map((p) => `<th class="Table__TH">${esc(p.pos)}</th>`).join('') +
+      `<th class="Table__TH efbh-depth-pos"></th>` +
+      depths.map((r) => `<th class="Table__TH">${r === 0 ? 'Start' : r + 1}</th>`).join('') +
       `</tr></thead><tbody class="Table__TBODY">` +
-      Array.from(
-        { length: rows },
-        (_, r) =>
-          `<tr class="Table__TR"><td class="Table__TD efbh-depth-rk">${r === 0 ? 'Start' : r + 1}</td>` +
-          depth.positions.map((p) => cell(p.players[r])).join('') +
-          '</tr>',
-      ).join('') +
+      depth.positions
+        .map(
+          (p) =>
+            `<tr class="Table__TR"><td class="Table__TD efbh-depth-pos">${esc(p.pos)}</td>` +
+            depths.map((r) => cell(p.players[r])).join('') +
+            '</tr>',
+        )
+        .join('') +
       `</tbody></table>`;
   }
   const html =
@@ -112,12 +114,13 @@ export const DEPTH_CHART_CSS = `
 .efbh-depth .efbh-depth-team { font-size: 12px; font-weight: 400; color: #6c6d6f; }
 .efbh-depth .efbh-depth-msg { font-size: 12px; color: #6c6d6f; padding: 8px 0; }
 .efbh-depth .efbh-depth-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.efbh-depth .efbh-depth-table th { text-align: left; font-size: 11px; font-weight: 600; color: #48494a; padding: 4px 4px 4px 0; }
-.efbh-depth .efbh-depth-table td { vertical-align: top; padding: 5px 4px 5px 0; border-top: 1px solid #f0f1f2; overflow: hidden; }
-.efbh-depth .efbh-depth-rk { width: 34px; font-size: 11px; color: #8b8c8e; }
+.efbh-depth .efbh-depth-table th { text-align: left; font-size: 11px; font-weight: 600; color: #48494a; padding: 4px 8px; }
+.efbh-depth .efbh-depth-table td { vertical-align: top; padding: 6px 8px; border-top: 1px solid #f0f1f2; overflow: hidden; }
+.efbh-depth .efbh-depth-table .efbh-depth-pos { width: 30px; padding-left: 0; padding-right: 0; font-size: 11px; font-weight: 600; color: #48494a; vertical-align: middle; }
 .efbh-depth .efbh-depth-name { font-size: 12px; color: #121213; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 15px; }
 .efbh-depth .efbh-depth-meta { font-size: 11px; color: #8b8c8e; white-space: nowrap; line-height: 14px; }
-.efbh-depth td.efbh-depth-me { background: #f3f7fc; box-shadow: inset 2px 0 0 #06c; padding-left: 4px; }
+/* Same padding as every cell, so the bar sits clear of the name and nothing shifts. */
+.efbh-depth td.efbh-depth-me { background: #f3f7fc; box-shadow: inset 2px 0 0 #06c; }
 .efbh-depth td.efbh-depth-me .efbh-depth-name { font-weight: 700; color: #06c; }
 .efbh-depth .efbh-depth-inj { font-size: 9px; font-weight: 700; margin-left: 3px; vertical-align: 1px; }
 .efbh-depth .efbh-depth-out { color: #d00; }
