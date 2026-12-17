@@ -18,8 +18,13 @@ Not affiliated with or endorsed by ESPN.
 
 ## Install
 
-1. Download `espn-fantasy-helper-<version>.zip` from the
+> **Use the release zip, not the green "Code → Download ZIP" button.** That button gives
+> the source code without the built files, and Chrome refuses it with
+> *"Could not load javascript 'dist/page.js' for script. Could not load manifest."*
+
+1. Download `espn-fantasy-helper-<version>.zip` (under **Assets**) from the
    [latest release](https://github.com/TrashyTuber/espn-fantasy-helper/releases/latest) and unzip it.
+   The folder you pick in step 3 should have `manifest.json` and a `dist` folder directly inside it.
 2. Open `chrome://extensions` in Chrome (or another Chromium browser: Edge, Brave, Arc).
 3. Turn on **Developer mode** (top right), click **Load unpacked**, and pick the unzipped folder.
 4. Open your league on `fantasy.espn.com` while signed in. Your team is found from your
