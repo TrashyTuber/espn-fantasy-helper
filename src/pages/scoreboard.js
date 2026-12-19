@@ -6,8 +6,10 @@ import { decorateRace, RACE_CSS } from '../inject/raceTable.js';
 import { loadLeague, periodPoints, todayRefreshMs, RETRY_FAILED_MS } from './common.js';
 import { teamInput, runSimulation, RUNS, SIM_PARAMS } from '../sim.js';
 import { reportOk, reportProblem, reasonOf } from '../notice.js';
+import { loadAhead } from './scoreboardAhead.js';
+import { AHEAD_CSS } from '../inject/aheadTable.js';
 
-export const css = RACE_CSS;
+export const css = RACE_CSS + AHEAD_CSS;
 
 export const matches = (page) => page.path.startsWith('/basketball/league/scoreboard');
 
@@ -21,6 +23,8 @@ export async function load(page, rerun) {
     finalScoringPeriod: lg.teamsJson.status?.finalScoringPeriod,
   });
   const points = await periodPoints(lg, mp, '/basketball/league/scoreboard', rerun);
+  // A week that hasn't started: project it from today's rosters.
+  if (days.length && days[0] > lg.currentSp) return loadAhead(lg, page, mp, days, points, rerun);
   const teams = (lg.teamsJson.teams || []).filter((t) => points.opponentOf(t.id) != null);
   const cut = bonusWinners(lg.settings, teams.length);
   const isCurrent = mp === lg.currentMatchup;

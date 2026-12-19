@@ -235,25 +235,29 @@ export const SIM_PARAMS = {
   dtdMissAgain: DTD_MISS_AGAIN,
 };
 
-let workerUrl = null;
+const workerUrls = new Map(); // simulation function -> Blob URL of its worker
 
 /**
- * Runs `simulate` in a Web Worker (built from its own source, so no extra file or
- * permission is needed); falls back to running it here if workers are blocked.
+ * Runs a self-contained simulation function (`simulate` by default) in a Web Worker
+ * built from its own source, so no extra file or permission is needed; falls back to
+ * running it here if workers are blocked.
  */
-export function runSimulation(input) {
+export function runSimulation(input, fn = simulate) {
   return new Promise((resolve, reject) => {
     let worker;
     try {
-      workerUrl ??= URL.createObjectURL(
-        new Blob([`const simulate = ${simulate.toString()};\nonmessage = (e) => postMessage(simulate(e.data));`], {
-          type: 'text/javascript',
-        }),
-      );
-      worker = new Worker(workerUrl);
+      if (!workerUrls.has(fn)) {
+        workerUrls.set(
+          fn,
+          URL.createObjectURL(
+            new Blob([`const run = ${fn.toString()};\nonmessage = (e) => postMessage(run(e.data));`], { type: 'text/javascript' }),
+          ),
+        );
+      }
+      worker = new Worker(workerUrls.get(fn));
     } catch {
       try {
-        resolve(simulate(input));
+        resolve(fn(input));
       } catch (err) {
         reject(err);
       }
@@ -266,7 +270,7 @@ export function runSimulation(input) {
     worker.onerror = (e) => {
       worker.terminate();
       try {
-        resolve(simulate(input));
+        resolve(fn(input));
       } catch {
         reject(new Error(e.message || 'simulation failed'));
       }

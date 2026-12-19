@@ -251,7 +251,7 @@ function decorateCards(d) {
 // Matches ESPN's scoreboard cards: white, 1px light border, 8px corners, quiet grey
 // headers, no heavy rules. Rounded pill switcher like ESPN's Matchups dropdown.
 /** Range of simulated finals: thin bar = 8 in 10 weeks, thick = middle half, tick = median. */
-function rangeBar(q, sc) {
+export function rangeBar(q, sc) {
   const W = 84;
   const x = (v) => 2 + ((v - sc.lo) / Math.max(1, sc.hi - sc.lo)) * (W - 4);
   const [, p10, p25, p50, p75, p90] = q;

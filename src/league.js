@@ -143,7 +143,17 @@ export function toPlayer(p, slotId, fallbackId) {
       daily.map((st) => [st.scoringPeriodId, { pts: st.appliedTotal || 0, min: st.stats?.['40'] || 0, gp: st.stats?.['42'] || 0 }]),
     ),
     proj: projectPlayer(p),
+    ...gamesPlayed(p),
   };
+}
+
+/** Games played this season and last (null when ESPN has no line), for injury risk. */
+function gamesPlayed(p) {
+  const totals = (p.stats || []).filter((s) => s.statSourceId === 0 && s.statSplitTypeId === 0 && s.scoringPeriodId === 0);
+  // The newest season in any line (ESPN's projections carry the current one even before a game).
+  const season = Math.max(0, ...(p.stats || []).map((s) => s.seasonId || 0));
+  const gpIn = (yr) => totals.find((s) => s.seasonId === yr)?.stats?.['42'] ?? null;
+  return { gp: gpIn(season), lastGp: season ? gpIn(season - 1) : null };
 }
 
 /** For each player, which of the given scoring periods their NBA team plays. */

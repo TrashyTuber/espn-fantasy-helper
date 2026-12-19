@@ -5,6 +5,7 @@ A Chrome extension that builds extra views into ESPN's fantasy basketball site
 
 - **Day tabs with daily scores** on FantasyCast and the box score; game counts and lineup flags (benched players with a game, starters with none) on your team page
 - **League scoreboard**: the top-5 race (teams near the line highlighted), games left, gap to 5th, and simulated win / top-5 odds
+- **Future matchups** on the scoreboard: pick a week that hasn't started to see every matchup projected from today's rosters, with injuries, return dates and each player's own risk of missing games
 - **Standings with our own playoff odds**: records split into head-to-head and top-5 bonus wins, projected points per week, projected record, and Playoff % / Bye % from a season simulation
 - **Win probability over the week** on FantasyCast
 - **Free-agent planner** on Add Players: games each free agent would give you this week, the best drop, and the net points (sortable)
@@ -75,6 +76,7 @@ the GitHub Actions workflow builds the zip and publishes the release.
 - `src/pages/matchup.js` — box score page: same day tabs, plus clickable day headers, daily winner, games per team per day, L5 AVG column
 - `src/pages/scoreboard.js` — league scoreboard: Top-5 race table (points, games left, gap to 5th, H2H, results if it holds, record after), Week/day switcher, weekly rank on each matchup card
 - `src/gameProj.js` — per-game projection adjustments (missing teammates, opponent)
+- `src/risk.js` — each player's chance of missing games (this season's misses, last season's games played); `src/ahead.js` — the week-ahead simulation; `src/pages/scoreboardAhead.js` + `src/inject/aheadTable.js` — the scoreboard for a week that hasn't started
 - `src/pages/standings.js` — standings page: our League Standings table in place of ESPN's (`src/inject/standings.js`), with playoff and bye odds from the season simulation in `src/season.js`
 - `src/pages/playerCard.js` — every league page: L5 AVG and GAMES WK in ESPN's player card popup (any player, fetched on open)
 - `src/pages/freeAgents.js` — Add Players: free-agent planner on recent form: a one-line summary above ESPN's table and GAMES / DROP / NET columns on it; model in `src/pickups.js`
@@ -119,6 +121,14 @@ For the day being viewed (today or later), the slot cell of ESPN's lineup table 
 
 ## Scoreboard: near the line
 In the Top-5 race, teams within 50 points of the bonus line (either side) get an amber tint and edge.
+
+## Scoreboard: future matchups
+Pick a week that hasn't started in ESPN's Matchups dropdown. The Top-5 race becomes **Matchup N Projection**: every team's projected score (with a bar for the range), games expected to count, top-5 chance, chance to win its matchup, and **Availability** (who is out during the week and the healthy players most likely to miss games; hover it for the whole roster). Each team's empty "Top Performers" box in ESPN's matchup cards shows the same. It's 5,000 simulated weeks from today's rosters (`src/ahead.js`):
+- **Injuries now.** A player listed out counts from ESPN's expected return date (45% to play that day, 75% for the week after); out with no date, back in 21 days. Day-to-day players play 75% of games for the next week. IR players come back the same way.
+- **Risk of missing games** (`src/risk.js`). Healthy players miss more games the further ahead you look, because new injuries come: about 10% of games in the next week, 14% one to three weeks out, 16% two to four (this season's day lines, players 50%+ owned). Each player's rate is scaled by his own history: games missed this season, pulled toward a prior from last season's games played, then square-rooted (players who miss a lot miss more, but not 1:1). On this season's games that beat a flat rate (log-loss on games missed 0.402 → 0.390 one to three weeks out), and beat using either season alone. Absences come in spells: after a missed game he misses the next 68% of the time, so a team can lose a player for a whole week.
+- **Lineups.** Each day, the players who play fill the starting slots by position, best projection first; an open slot gets a streamer (22 points) 8% of the time, since managers add players during the week. A team-level swing (18% a week out, 22% further) covers trades, pickups and form.
+- **How well it does.** Replayed on weeks 5-8 from the rosters one and two weeks earlier (20 matchups each): average miss per team-week 129 and 131 points, against 132 and 139 for the old weekly projection, which also came in 76-84 points too low because it never expected streamers. It picked 12 of 20 winners one week out and 10 of 20 two weeks out, so treat the win chances as leanings: that far ahead, results are close to a coin flip. The risk model helps on single players more than on whole matchups. Small sample; worth redoing later in the season.
+- The standings page's Proj/Wk and playoff odds still use their own simpler weekly projection.
 
 ## Options page
 Chrome's extension menu → Fantasy Helper → **Options** (or Details → Extension options). Saved in `chrome.storage.sync`; open ESPN tabs reload their data with the new settings as soon as you save.
