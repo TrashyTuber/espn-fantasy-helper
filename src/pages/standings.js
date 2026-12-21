@@ -1,8 +1,8 @@
 // League standings page: ESPN's League Standings table is replaced (in place) by ours,
 // with records split into head-to-head and bonus wins and our own playoff odds.
-import { scoringPeriodsFor, rosterPlayers, dayGames, bonusWinners, teamName } from '../league.js';
-import { returnSpOf } from '../injuries.js';
-import { simulateSeason, byeCount, LONG_OUT_DAYS, FUTURE_AVAIL, SEASON_RUNS } from '../season.js';
+import { scoringPeriodsFor, rosterPlayers, bonusWinners, teamName } from '../league.js';
+import { simulateSeason, byeCount, SEASON_RUNS } from '../season.js';
+import { projectWeeks, rosterSpots } from '../weekProj.js';
 import { decorateStandings, STANDINGS_CSS } from '../inject/standings.js';
 import { loadLeague } from './common.js';
 import { reportOk, reportProblem, reasonOf } from '../notice.js';
@@ -12,24 +12,6 @@ export const css = STANDINGS_CSS;
 export const matches = (page) => page.path.startsWith('/basketball/league/standings');
 
 export const keyOf = (page) => `standings|${page.leagueId}|${page.seasonId}`;
-
-const BENCH = 12;
-const IR = 13;
-const UNAVAILABLE = new Set(['OUT', 'INJURY_RESERVE', 'SUSPENSION']);
-
-/**
- * A player as he should count on a day further ahead: IR players sit on the bench (the
- * manager activates them when healthy), and a player out with no expected return date is
- * taken to be back LONG_OUT_DAYS from today.
- */
-function asOf(p, sp, currentSp) {
-  let q = p;
-  if (p.slotId === IR) q = { ...q, slotId: BENCH };
-  if (UNAVAILABLE.has(p.injuryStatus) && returnSpOf(p.id) == null && sp >= currentSp + LONG_OUT_DAYS) {
-    q = { ...q, injuryStatus: 'ACTIVE' };
-  }
-  return q;
-}
 
 export async function load(page) {
   const lg = await loadLeague(page);
@@ -64,36 +46,33 @@ export async function load(page) {
     }
   }
 
-  // Projected points per team for each week left, from today's rosters.
+  // Projected points per team for each week left, from today's rosters (weekProj.js).
   const roster = new Map((rostersJson.teams || []).map((t) => [t.id, rosterPlayers(t)]));
+  for (const t of teams) if (!roster.has(t.id)) roster.set(t.id, []);
   const ctx = { proSchedule: lg.proSchedule, slotIds: lg.slotIds, currentSp: lg.currentSp };
   const finalSp = lg.teamsJson.status?.finalScoringPeriod;
-  const weeks = [];
+  const weekList = [];
   for (let w = current; w <= lastWeek; w++) {
-    const days = scoringPeriodsFor(lg.settings, w, { day1: lg.day1, finalScoringPeriod: finalSp });
-    const ahead = days.filter((sp) => sp >= lg.currentSp);
+    weekList.push({ week: w, days: scoringPeriodsFor(lg.settings, w, { day1: lg.day1, finalScoringPeriod: finalSp }) });
+  }
+  const projected = projectWeeks({ rosters: roster, weeks: weekList, ctx, spots: rosterSpots(lg.settings) });
+  const weeks = weekList.map(({ week: w, days }, i) => {
     const pairs = games.filter((m) => m.matchupPeriodId === w).map((m) => [m.home.teamId, m.away.teamId]);
-    const mean = {};
-    for (const t of teams) {
-      const players = roster.get(t.id) || [];
-      mean[t.id] = ahead.reduce((n, sp) => {
-        const exp = dayGames(players.map((p) => asOf(p, sp, lg.currentSp)), sp, ctx).expPts;
-        return n + (sp >= lg.currentSp + 7 ? exp * FUTURE_AVAIL : exp);
-      }, 0);
-    }
     let actual;
     if (w === current && days.some((sp) => sp <= lg.currentSp)) {
       actual = {};
       for (const m of games.filter((x) => x.matchupPeriodId === w)) {
         for (const s of [m.home, m.away]) {
+          // Points so far, today's live points included (the projection adds what's left).
           actual[s.teamId] = days.reduce((n, sp) => n + (s.pointsByScoringPeriod?.[sp] ?? 0), 0);
         }
       }
     }
-    weeks.push({ week: w, pairs, mean, actual, full: !actual });
-  }
+    return { week: w, pairs, mean: projected[i].mean, raw: projected[i].raw, actual, full: !actual };
+  });
   const ahead = weeks.filter((w) => w.full);
-  const perWeek = (id) => (ahead.length ? ahead.reduce((n, w) => n + w.mean[id], 0) / ahead.length : null);
+  // Proj/Wk shows the roster's own projection; the odds use the shrunk one.
+  const perWeek = (id) => (ahead.length ? ahead.reduce((n, w) => n + w.raw[id], 0) / ahead.length : null);
 
   const record = Object.fromEntries(
     teams.map((t) => {

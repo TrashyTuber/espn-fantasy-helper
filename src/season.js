@@ -3,12 +3,10 @@
 // Each remaining week, every team's score is drawn around its projection for that week:
 // - The week in progress: points already scored plus what the current roster is expected
 //   to add (games left, injuries, live games), with spread on the part still to come.
-// - Weeks ahead: the current roster's expected points, day by day, with each player's
-//   NBA schedule and a best lineup by position (the same model as the week views).
-//   Players out with an expected return date count from that date; out with no date,
-//   from LONG_OUT_DAYS from now; IR players come back the same way. Days more than a
-//   week out are discounted for injuries nobody knows about yet (FUTURE_AVAIL).
-// Spread: a season-long factor per team (rosters and form change, projections miss) and
+// - Weeks ahead: the current roster's expected points (src/weekProj.js: open roster spots
+//   filled, injuries and return dates, pulled toward the league average because a
+//   roster's edge fades fast).
+// Spread: a season-long factor per team (form and roster quality that last) and
 // week-to-week noise. Each week gives a head-to-head result, plus a bonus win to the top
 // half of the league if the league has that rule. Seeds: wins, then head-to-head record
 // among the tied teams, then points for.
@@ -16,10 +14,11 @@
 /** Week-to-week spread of a team's score, as a share of its projection. */
 export const WEEK_SD = 0.13;
 /**
- * Spread of a team's whole-season factor: how far its projection can be off for good
- * (trades, pickups, long injuries, form).
+ * Spread of a team's whole-season factor: strength that lasts beyond what the shrunk
+ * projection already says. Weeks 5-8: about a fifth of the spread in weekly scores
+ * carried from one week to the next (r 0.28 one week apart, 0.21 two), so about 6%.
  */
-export const SEASON_SD = 0.08;
+export const SEASON_SD = 0.06;
 /**
  * Days more than a week ahead count at this share of their expected points: the roster
  * model only knows today's injuries, and over a season new ones always come.
@@ -110,7 +109,7 @@ export function simulateSeason(input) {
       wins[i] = r.wins + r.ties / 2;
       losses[i] = r.losses + r.ties / 2;
       pf[i] = r.pf;
-      factor[i] = Math.max(0.5, 1 + normal() * SEASON_SD);
+      factor[i] = Math.max(0.5, 1 + normal() * (input.seasonSd ?? SEASON_SD));
     }
     h2h.set(h2hBase);
     for (let w = 0; w < weeks.length; w++) {
